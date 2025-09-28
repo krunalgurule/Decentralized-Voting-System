@@ -1,6 +1,7 @@
 const express = require('express');
 const path = require('path');
 const jwt = require('jsonwebtoken');
+const { URLSearchParams } = require('url');
 
 require('dotenv').config();
 
@@ -74,6 +75,30 @@ app.get('/dist/app.bundle.js', (req, res) => {
 // Serve the favicon.ico file
 app.get('/favicon.ico', (req, res) => {
   res.sendFile(path.join(__dirname, 'public/favicon.ico'));
+});
+
+// Simple proxy to FastAPI so the browser only talks to port 8080
+app.get('/api/login', async (req, res) => {
+  try {
+    const voter_id = req.query.voter_id || '';
+    const password = req.query.password || '';
+    const params = new URLSearchParams({ voter_id, password });
+    const apiUrl = `http://127.0.0.1:8001/login?${params.toString()}`;
+    const r = await fetch(apiUrl, {
+      method: 'GET',
+      headers: {
+        authorization: req.get('authorization') || '',
+        accept: 'application/json',
+      },
+    });
+    const text = await r.text();
+    res.status(r.status);
+    res.set('content-type', r.headers.get('content-type') || 'application/json');
+    res.send(text);
+  } catch (e) {
+    console.error('Proxy /api/login failed:', e);
+    res.status(502).json({ detail: 'Bad Gateway' });
+  }
 });
 
 // Start the server
